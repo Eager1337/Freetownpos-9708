@@ -6,7 +6,7 @@ import { le } from "../lib/money";
 import { ProductPhoto, prepareProductPhoto } from "../components/product-photo";
 import { cn } from "@/lib/utils";
 
-type Product = { id: string; sku: string; barcode: string | null; name: string; category: string; costPrice: number; sellPrice: number; reorderLevel: number; stock: number; photoUrl: string | null; photoKind: "sample" | "photo" | null };
+type Product = { id: string; sku: string; barcode: string | null; name: string; category: string; costPrice: number; sellPrice: number; reorderLevel: number; stock: number; photoUrl: string | null; photoKind: "sample" | "reference" | "photo" | null };
 type Form = { sku: string; barcode: string; openingStock: string; name: string; category: string; costPrice: string; sellPrice: string; reorderLevel: string };
 const blank: Form = { sku: "", barcode: "", openingStock: "", name: "", category: "", costPrice: "", sellPrice: "", reorderLevel: "5" };
 
@@ -204,7 +204,7 @@ export default function ProductsPage() {
               <div className="mb-2 flex items-center gap-3">
                 <ProductPhoto src={preview} className="size-16" />
                 {preview && <div className="flex flex-col items-start gap-1">
-                  <span className="text-xs text-muted-foreground">{photo === undefined && editing?.photoKind === "sample" ? "Bundled sample illustration" : "Photo preview"}</span>
+                  <span className="text-xs text-muted-foreground">{photo === undefined && editing?.photoKind === "sample" ? "Bundled sample illustration" : photo === undefined && editing?.photoKind === "reference" ? "Representative photo (not exact packaging)" : "Photo preview"}</span>
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => { setPhoto(editing ? null : undefined); setPhotoError(null); }}>Remove photo</Button>
                 </div>}
               </div>

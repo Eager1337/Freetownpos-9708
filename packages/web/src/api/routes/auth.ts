@@ -9,6 +9,7 @@ import * as schema from "../database/schema";
 import { adminOnly, userFromHeaders } from "../middleware/auth";
 import { newId } from "../util/ids";
 import { audit } from "../util/audit";
+import { createFirstOwner } from "../util/first-owner";
 
 const publicUser = (u: typeof schema.users.$inferSelect) => ({
   id: u.id,
@@ -60,6 +61,7 @@ export const auth = {
 
   /** True until the first owner account exists. Public, so the app can show the setup screen. */
   setupStatus: base.handler(async () => {
+    if (process.env.VERCEL || process.env.FREETOWNPOS_HOSTED === "1") return { needsSetup: false };
     const [row] = await db.select({ n: count() }).from(schema.users);
     return { needsSetup: row.n === 0 };
   }),
@@ -74,23 +76,10 @@ export const auth = {
       }),
     )
     .handler(async ({ input }) => {
-      const [{ n }] = await db.select({ n: count() }).from(schema.users);
-      if (n > 0) throw new ORPCError("CONFLICT", { message: "Setup is already complete. Sign in instead." });
-      const username = input.username.toLowerCase();
-      const [row] = await db
-        .insert(schema.users)
-        .values({
-          id: newId(),
-          username,
-          fullName: input.fullName,
-          role: "admin",
-          passwordHash: await hashPassword(input.password),
-          active: true,
-          createdAt: Date.now(),
-        })
-        .returning();
+      if (process.env.VERCEL || process.env.FREETOWNPOS_HOSTED === "1") throw new ORPCError("FORBIDDEN");
       const token = randomBytes(32).toString("hex");
-      await db.insert(schema.sessions).values({ token, userId: row.id, createdAt: Date.now() });
+      const row = await createFirstOwner(input, token);
+      if (!row) throw new ORPCError("CONFLICT", { message: "Setup is already complete. Sign in instead." });
       return { token, user: publicUser(row) };
     }),
 

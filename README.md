@@ -53,3 +53,9 @@ Start by creating an owner account, then add cashiers in Staff.
 bun run lint
 bun run typecheck
 ```
+
+## Submission edition
+
+- Public `/` explains the product; `/login` opens the POS.
+- Local **Settings → Practice shop** seeds the optional fictional training dataset once. Use a clean practice installation, never a live shop database.
+- [Windows setup](WINDOWS-SETUP.md) · [Optional Apache/XAMPP and Vercel + Turso](DEPLOYMENT.md) · [Catalog photo credits](CATALOG-PHOTOS.md)

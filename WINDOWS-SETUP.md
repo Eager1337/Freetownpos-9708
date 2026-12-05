@@ -12,7 +12,7 @@ You do not need XAMPP, Node.js, a cloud account or a database password. Freetown
    bun run offline:setup
    ```
 4. Double-click **START-WINDOWS.cmd** or run `bun run offline`. Leave the terminal open and visit **http://127.0.0.1:4200**.
-5. Create an owner account. Open **Products → Load demo catalog** and confirm. This adds 48 sample products across nine categories, with bundled illustrations, fictional prices and starting stock. Repeating it skips existing demo SKUs or barcodes without changing their stock.
+5. Create an owner account. Open **Products → Load demo catalog** and confirm. This adds 48 sample products across nine categories, with bundled illustrations and reference photos, fictional prices and starting stock. Repeating it skips existing demo SKUs or barcodes without changing their stock.
 6. Turn off Wi-Fi, stop the app with Ctrl+C, then start it and sign in again. Check that the products still show. This is the rehearsal for presentation day.
 
 ## Demo in four minutes
@@ -31,10 +31,12 @@ You do not need XAMPP, Node.js, a cloud account or a database password. Freetown
 
 ## Show the new admin tools
 
-- **Products:** filter by category. Edit a product and choose a JPEG, PNG or WebP; save to upload it. Photos stay in SQLite and work offline. The bundled images are fictional illustrations, not supplier photos.
+- **Products:** filter by category. Edit a product and choose a JPEG, PNG or WebP; save to upload it. Photos stay in SQLite and work offline. Bundled thumbnails are representative photographs or sample illustrations, not exact supplier-package photos.
 - **Staff:** create and edit a cashier, then delete the unused demo account. Accounts with activity can be disabled instead; past sales keep their attribution.
 - **Customers and Suppliers:** edit a customer from **Edit profile**. Search and archive a supplier with no open orders, then restore it from **Archived**.
 - **Restock Center:** select low-stock products and draft an order. Suggested quantities subtract units already in open orders. Stock only changes when the order is received.
 - **Expenses and Profit & loss:** filter expenses by date, category, payment source or note; export the filtered list. Export daily or monthly P&L totals separately.
 
 Upgrading an earlier ZIP? Stop the app, back up `local-data`, copy it to the newly extracted folder, then run **SETUP-WINDOWS.cmd** there before starting. Load the demo catalog again to add the new sample items without changing existing stock.
+
+For a separate training installation, use **Settings → Practice shop → Load practice shop** immediately after creating the owner and before entering live data. This adds 10 fictional suppliers, 20 expenses, 25 customers, seven posted stocktakes, an open order and 18 inactive cashier accounts (19 staff including the owner). Repeat clicks do not duplicate records. Edit the shop name, contact details, store code and receipt messages in **Settings**. The sample catalog includes a few [representative photographs](CATALOG-PHOTOS.md); use your own photos for exact retail packaging. Optional XAMPP and hosted setup are in [DEPLOYMENT.md](DEPLOYMENT.md).

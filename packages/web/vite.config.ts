@@ -23,6 +23,13 @@ export default defineConfig(({ mode }) => {
       honoDevPlugin(),
       react(),
       runableAnalyticsPlugin(),
+      {
+        name: "hide-analytics-debug-notices",
+        transformIndexHtml: {
+          order: "post",
+          handler: (html) => html.replace(/(<script\b[^>]*\bsrc="\/runable\.js"[^>]*?)\sdata-debug="[^"]*"/g, "$1"),
+        },
+      },
       tailwind(),
       assetOptimizerPlugin(),
     ],

@@ -163,9 +163,9 @@ function PracticeCard() {
   return <Card className="mt-6 max-w-3xl">
     <CardTitle>Practice shop · local only</CardTitle>
     <p className="mb-3 text-sm text-muted-foreground">Load fictional data into a separate training installation: 10 suppliers, 20 expenses, 25 customers, seven stocktakes, an open order, and 18 inactive cashiers (19 accounts including you). This affects the training reports and cannot be undone from Settings.</p>
-    <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} /> This is a practice database, not a live shop.</label>
+    <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" aria-label="This is a practice database, not a live shop." checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} /> This is a practice database, not a live shop.</label>
     <Button variant="outline" disabled={!acknowledged || load.isPending || !!load.data} onClick={() => load.mutate()}>{load.isPending ? "Loading practice shop…" : "Load practice shop"}</Button>
     <ErrorText error={load.error} />
-    {load.data && <p role="status" className="mt-2 text-sm text-success">{load.data.alreadyLoaded ? "Practice shop was already loaded." : "Practice shop is ready."}</p>}
+    {load.data && <output className="mt-2 block text-sm text-success">{load.data.alreadyLoaded ? "Practice shop was already loaded." : "Practice shop is ready."}</output>}
   </Card>;
 }

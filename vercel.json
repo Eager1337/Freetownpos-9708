@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "bunVersion": "1.4.x",
+  "installCommand": "bun install --frozen-lockfile",
+  "buildCommand": "bun run build:web",
+  "functions": {
+    "server.ts": { "includeFiles": "packages/web/dist/**" }
+  }
+}

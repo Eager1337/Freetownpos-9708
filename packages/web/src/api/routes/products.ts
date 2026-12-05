@@ -22,6 +22,10 @@ const productInput = z.object({
 
 const sampleBySku = new Map(demoCatalog.map((p) => [p.sku as string, p.barcode]));
 
+const referencePhotos: Readonly<Record<string, string>> = {
+  "RICE-1KG": "rice", "RICE-5KG": "rice", "NUT-100": "groundnuts", "WATER-500": "water",
+};
+
 export const products = {
   /** All active products with current stock on hand. */
   list: authed.handler(async () => {
@@ -32,11 +36,15 @@ export const products = {
       .where(eq(schema.products.active, true))
       .orderBy(asc(schema.products.name));
     const stock = await stockLevels();
-    return rows.map(({ customPhoto, photoOverride, ...p }) => ({
-      ...p, stock: stock[p.id] ?? 0,
-      photoKind: customPhoto ? "photo" as const : !photoOverride && sampleBySku.get(p.sku) === p.barcode ? "sample" as const : null,
-      photoUrl: customPhoto ? `/api/product-photos/${customPhoto}` : !photoOverride && sampleBySku.get(p.sku) === p.barcode ? `/catalog/${p.sku}.webp` : null,
-    }));
+    return rows.map(({ customPhoto, photoOverride, ...p }) => {
+      const sample = !photoOverride && sampleBySku.get(p.sku) === p.barcode;
+      const reference = sample && Object.hasOwn(referencePhotos, p.sku) ? referencePhotos[p.sku] : null;
+      return {
+        ...p, stock: stock[p.id] ?? 0,
+        photoKind: customPhoto ? "photo" as const : reference ? "reference" as const : sample ? "sample" as const : null,
+        photoUrl: customPhoto ? `/api/product-photos/${customPhoto}` : reference ? `/catalog/photos/${reference}.webp` : sample ? `/catalog/${p.sku}.webp` : null,
+      };
+    });
   }),
 
   create: adminOnly.input(productInput.extend({ photo: photoInput, openingStock: z.number().int().min(0).max(1_000_000).default(0) })).handler(async ({ input, context }) => {
