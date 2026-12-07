@@ -70,6 +70,9 @@ export const stockMovements = sqliteTable(
 export const sales = sqliteTable("sales", {
   id: text("id").primaryKey(),
   receiptNo: text("receipt_no").notNull().unique(),
+  // Nullable for historical rows; new requests persist a unique retry key and payload hash.
+  idempotencyKey: text("idempotency_key").unique(),
+  requestHash: text("request_hash"),
   userId: text("user_id")
     .notNull()
     .references(() => users.id),

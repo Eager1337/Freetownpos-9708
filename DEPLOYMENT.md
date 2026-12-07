@@ -1,5 +1,11 @@
 # FreetownPOS deployment
 
+## Release status and go-live gates
+
+The Vercel/Turso path, production provisioning and Windows counter hardware have not been verified in a live deployment. The current username/password login endpoint has no built-in rate limiting or lockout; configure and test an appropriate edge/application control before exposing a hosted instance. Do not treat a preview deployment or a successful build as production approval.
+
+Use [RELIABILITY.md](RELIABILITY.md) for the disposable-database checkout tests, backup/restore rehearsal, privacy/security checks and evidence-based production checklist. Prove the provider-specific restore procedure in staging before putting real business data into a hosted database.
+
 ## Windows offline (recommended for the defence)
 
 See [WINDOWS-SETUP.md](WINDOWS-SETUP.md). One-time dependency installation needs internet. Once installed, the local browser, Bun server, bundled fonts/images and SQLite do not need an internet connection. Local data and the hosted database do not sync.

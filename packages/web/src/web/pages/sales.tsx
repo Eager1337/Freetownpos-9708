@@ -57,6 +57,7 @@ export default function SalesPage() {
   const [tendered, setTendered] = React.useState("");
   const [doneId, setDoneId] = React.useState<string | null>(null);
   const [flash, setFlash] = React.useState<string | null>(null);
+  const requestKey = React.useRef<{ fingerprint: string; key: string } | null>(null);
   const showSkeleton = useDelayed(products.isLoading);
 
   const list: Product[] = (products.data as Product[] | undefined) ?? [];
@@ -149,19 +150,25 @@ export default function SalesPage() {
   }
 
   function pay() {
+    const sale = {
+      items: lines.map((l) => {
+        const d = lineDisc[l.product.id];
+        return { productId: l.product.id, qty: l.qty, discount: d && d.value > 0 ? d : undefined };
+      }),
+      paymentMethod: method,
+      amountTendered: method === "cash" ? tenderedNum : method === "mobile_money" ? total : 0,
+      customerId: method === "credit" ? customerId : customerId || undefined,
+      discount: saleDisc && saleDisc.value > 0 ? saleDisc : undefined,
+    };
+    const fingerprint = JSON.stringify(sale);
+    if (requestKey.current?.fingerprint !== fingerprint) {
+      requestKey.current = { fingerprint, key: crypto.randomUUID() };
+    }
     createSale.mutate(
-      {
-        items: lines.map((l) => {
-          const d = lineDisc[l.product.id];
-          return { productId: l.product.id, qty: l.qty, discount: d && d.value > 0 ? d : undefined };
-        }),
-        paymentMethod: method,
-        amountTendered: method === "cash" ? tenderedNum : method === "mobile_money" ? total : 0,
-        customerId: method === "credit" ? customerId : customerId || undefined,
-        discount: saleDisc && saleDisc.value > 0 ? saleDisc : undefined,
-      },
+      { ...sale, idempotencyKey: requestKey.current.key },
       {
         onSuccess: (res) => {
+          requestKey.current = null;
           setDoneId(res.id);
           clearSale();
           setMethod("cash");

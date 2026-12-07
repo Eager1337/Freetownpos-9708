@@ -1,5 +1,5 @@
 {
-  "name": "@template/web",
+  "name": "@freetownpos/web",
   "private": true,
   "type": "module",
   "exports": {
