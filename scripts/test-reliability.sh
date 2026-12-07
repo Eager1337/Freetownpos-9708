@@ -14,4 +14,5 @@ echo "Preparing isolated SQLite database: ${test_dir}/reliability.sqlite"
 cd "$repo_root/packages/web"
 bunx drizzle-kit push --config drizzle.config.ts
 cd "$repo_root"
+bun test packages/web/src/api/routes/auth.integration.test.ts
 bun test packages/web/src/api/routes/sales.integration.test.ts

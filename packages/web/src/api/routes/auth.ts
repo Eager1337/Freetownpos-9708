@@ -10,6 +10,7 @@ import { adminOnly, userFromHeaders } from "../middleware/auth";
 import { newId } from "../util/ids";
 import { audit } from "../util/audit";
 import { createFirstOwner } from "../util/first-owner";
+import { releaseLoginAttempt, reserveLoginAttempt } from "../util/login-rate-limit";
 
 const publicUser = (u: typeof schema.users.$inferSelect) => ({
   id: u.id,
@@ -41,13 +42,21 @@ function localOwnerSetupAllowed() {
 export const auth = {
   login: base
     .input(z.object({ username: z.string().min(1), password: z.string().min(1) }))
-    .handler(async ({ input }) => {
+    .handler(async ({ input, context }) => {
+      const reservation = await reserveLoginAttempt(input.username, context.headers);
+      if (!reservation.allowed) {
+        throw new ORPCError("TOO_MANY_REQUESTS", {
+          message: `Too many login attempts. Try again in ${reservation.retryAfterSeconds} seconds.`,
+          data: { retryAfterSeconds: reservation.retryAfterSeconds },
+        });
+      }
       const [user] = await db
         .select()
         .from(schema.users)
         .where(eq(schema.users.username, input.username.trim().toLowerCase()));
       const ok = user && user.active && (await verifyPassword(input.password, user.passwordHash));
       if (!user || !ok) throw new ORPCError("UNAUTHORIZED", { message: "Wrong username or password" });
+      await releaseLoginAttempt(reservation);
       const token = randomBytes(32).toString("hex");
       await db.insert(schema.sessions).values({ token, userId: user.id, createdAt: Date.now() });
       return { token, user: publicUser(user) };

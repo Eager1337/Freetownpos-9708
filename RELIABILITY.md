@@ -22,6 +22,12 @@ Sale prices, quantities available and customer credit balances are read inside t
 
 These tests are a focused baseline, not exhaustive verification of all cash-up, refunds, purchasing, device or network behavior. Run `bun run typecheck`, `bun run lint` and `bun run build:web` as well. Before releasing database changes, rehearse the schema change against a disposable copy and review the provider's backup first.
 
+## Login rate limiting
+
+`auth.login` now reserves counters in the application database before checking a password. Five failures for the same username/IP pair, or 30 failures from one IP, trigger HTTP 429 until that 15-minute fixed window expires. Successful authentication releases its reservation; failed authentication keeps it. The counters are hashed, cleaned up opportunistically and updated in serialized write transactions so they survive process restarts and are shared through the database. Four additional auth integration tests exercise the pair threshold, per-IP threshold, expiry, successful-login release and parallel invalid requests.
+
+After deploying the additive `login_rate_limits` schema, run `bun run test:reliability` and verify the 429 behavior through the actual deployment ingress. Hosted proxies must strip client-supplied `X-Forwarded-For` and set a trusted value; otherwise a caller could spoof its IP bucket. Local offline installs use one shared `local` address bucket. Keep an edge/WAF rate limit as defense in depth for public hosting. Before updating an existing offline installation, stop the app, make a verified backup, run `bun run offline:setup` to apply additive schema changes, then start it again and test sign-in.
+
 ## Local SQLite backup and restore rehearsal
 
 Use a practice installation first. Never rehearse by overwriting a live shop database.
@@ -49,7 +55,7 @@ Hosted Turso/Vercel provisioning and recovery have not been verified by this rep
 - [ ] Pin the release commit and deploy to staging using separate staging database credentials.
 - [ ] Pass `bun run test:reliability`, `bun run typecheck`, `bun run lint` and `bun run build:web`; save logs against the release commit.
 - [ ] Complete staging acceptance for cash, mobile money, customer credit, discounts, cash-up, expenses, stock receipts/adjustments, purchase receiving, printer/receipt layout and the actual counter hardware/browser.
-- [ ] Configure and verify login-attempt throttling/lockout, secure secret storage, least-privilege access, HTTPS for hosted traffic, and a process for staff offboarding/session revocation. Do not assume login rate limiting exists without testing it.
+- [ ] Verify the built-in 5-per-account/IP and 30-per-IP, 15-minute login limits through the deployed trusted proxy; add edge/WAF throttling for public hosting, secure secret storage, least-privilege access, HTTPS and a staff offboarding/session-revocation process.
 - [ ] Approve privacy and retention rules for customer/staff information, who can access reports, device/account protections and incident contacts.
 - [ ] Name the backup owner; make encrypted backups outside the app host; perform and record a successful isolated restore; set and test recovery-point and recovery-time targets.
 - [ ] Confirm database migration/rollback plan and rehearse it with a staging copy before the production schema is changed.

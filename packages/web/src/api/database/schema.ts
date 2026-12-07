@@ -28,6 +28,14 @@ export const sessions = sqliteTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
+/** Hashed keys only; short-lived counters for login-attempt throttling. */
+export const loginRateLimits = sqliteTable("login_rate_limits", {
+  keyHash: text("key_hash").primaryKey(),
+  windowStartedAt: integer("window_started_at").notNull(),
+  attempts: integer("attempts").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
 export const products = sqliteTable("products", {
   id: text("id").primaryKey(),
   sku: text("sku").notNull().unique(),
