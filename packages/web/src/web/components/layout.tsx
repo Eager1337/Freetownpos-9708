@@ -97,13 +97,13 @@ export function AppShell({ user, children }: { user: User; children: React.React
         Skip to content
       </a>
       <aside className="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col border-r-2 border-border bg-sunken px-3 py-5">
-        <div className="mb-6 flex items-center gap-2.5 px-2">
+        <Link href="/" aria-label="FreetownPOS home" className="mb-6 flex items-center gap-2.5 rounded-lg px-2 hover:bg-surface">
           <div className="grid size-9 place-items-center rounded-lg bg-accent text-base font-extrabold text-accent-foreground">F</div>
           <div className="min-w-0">
             <p className="text-[15px] font-extrabold leading-tight tracking-tight">FreetownPOS</p>
             <p className="truncate text-[12px] leading-tight text-muted-foreground">{settings.data?.shopName ?? "Provisions shop"}</p>
           </div>
-        </div>
+        </Link>
 
         <nav aria-label="Main" className="-mx-1 flex flex-1 flex-col gap-4 overflow-y-auto px-1 pb-4">
           {visible.map((g) => (

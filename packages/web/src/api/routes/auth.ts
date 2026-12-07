@@ -32,6 +32,12 @@ async function ensureAdmin(tx: Tx, actorId: string) {
   if (!actor?.active || actor.role !== "admin") throw new ORPCError("FORBIDDEN", { message: "Admins only" });
 }
 
+function localOwnerSetupAllowed() {
+  return process.env.FREETOWNPOS_OFFLINE === "1" &&
+    process.env.DATABASE_URL?.startsWith("file:") === true &&
+    !process.env.VERCEL && process.env.FREETOWNPOS_HOSTED !== "1";
+}
+
 export const auth = {
   login: base
     .input(z.object({ username: z.string().min(1), password: z.string().min(1) }))
@@ -61,7 +67,7 @@ export const auth = {
 
   /** True until the first owner account exists. Public, so the app can show the setup screen. */
   setupStatus: base.handler(async () => {
-    if (process.env.VERCEL || process.env.FREETOWNPOS_HOSTED === "1") return { needsSetup: false };
+    if (!localOwnerSetupAllowed()) return { needsSetup: false };
     const [row] = await db.select({ n: count() }).from(schema.users);
     return { needsSetup: row.n === 0 };
   }),
@@ -76,7 +82,7 @@ export const auth = {
       }),
     )
     .handler(async ({ input }) => {
-      if (process.env.VERCEL || process.env.FREETOWNPOS_HOSTED === "1") throw new ORPCError("FORBIDDEN");
+      if (!localOwnerSetupAllowed()) throw new ORPCError("FORBIDDEN");
       const token = randomBytes(32).toString("hex");
       const row = await createFirstOwner(input, token);
       if (!row) throw new ORPCError("CONFLICT", { message: "Setup is already complete. Sign in instead." });

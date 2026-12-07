@@ -63,12 +63,13 @@ Rules:
 - Error: plain-language message, the technical detail in muted text, and a Retry button.
 - Pending action: the button shows its pending label and is disabled; the form stays filled if the request fails.
 - Success: inline confirmation near the action, not a modal.
-- First run: with no accounts, sign-in is replaced by a setup form that creates the owner account.
+- First run: sign-in links to a separate owner signup page. The same form is visible but read-only when owner setup is unavailable; submission is only enabled on an empty offline database. Both pages share a responsive, centered card with Archivo, lime primary actions, and light/dark support.
 
 ## COMP318 expansion
 - Extend the current interface, preserving its contrast, spacing and sidebar groups. Restock goes in Buying. Photos are compact catalog cues with a consistent border and a placeholder for missing images. Bundled fictional pack illustrations are labeled as samples in the editor.
 
 ## COMP318 submission release
 - Public home uses Archivo, the existing black/white/lime tokens, an editorial hero, a fictional receipt preview, and a three-step quick start. Keep all shop data behind sign-in; offer desktop and mobile-friendly entry links.
+- Public homepage showcase: an Archivo editorial headline over a graphite terminal palette, lime action buttons, mono status labels, and a wide steel-edged CRT comparison frame. Compare an attributed paper-ledger photo with real FreetownPOS screenshots taken on the fictional practice shop. A sticky three-chapter walkthrough, magnifying section dock, user-triggered pixel burst, and expandable transaction diagram use reduced-motion fallbacks. Cite the World Bank for national figures; keep all controls, styling, and motion isolated to the homepage.
 - Settings adds business email, website, receipt header and a short store code. Show the changes in the receipt preview and on printed receipts. Demo tools are separate from business details and explicitly offline-only.
 - Retain bundled illustrations where no licensed representative product photo is available; distinguish them at the product editor.

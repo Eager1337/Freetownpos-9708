@@ -5,6 +5,7 @@ import { useMe } from "./queries/auth";
 import { AppShell } from "./components/layout";
 import HomePage from "./pages/home";
 import LoginPage from "./pages/login";
+import SignupPage from "./pages/signup";
 import SalesPage from "./pages/sales";
 import ProductsPage from "./pages/products";
 import RestockPage from "./pages/restock";
@@ -49,6 +50,7 @@ function App() {
     <Provider>
       <Switch>
         <Route path="/login" component={LoginPage} />
+        <Route path="/signup" component={SignupPage} />
         <Route path="/" component={HomePage} />
         <Route path="/sales">
           <Protected>

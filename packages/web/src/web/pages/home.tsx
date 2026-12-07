@@ -1,48 +1,169 @@
-import { ArrowRight, Boxes, ClipboardList, ReceiptText, Store, Monitor } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  ArrowDown, ArrowRight, Boxes, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight,
+  CircleHelp, Layers3, Monitor, ReceiptText, ScanLine, ShoppingCart, Wallet, WifiOff,
+} from "lucide-react";
 import { Link } from "wouter";
 import { getToken } from "../lib/session";
-import { ThemeToggleCompact } from "../components/theme-toggle";
+import "./home-showcase.css";
 
-const features = [
-  { title: "Ring up a sale", problem: "A sale written by hand can be hard to trace later.", solution: "Scan or search for items, take payment and print a receipt.", Icon: ReceiptText },
-  { title: "Know what to reorder", problem: "An empty shelf doesn’t tell you what’s already on order.", solution: "Compare stock on hand with open orders before deciding what to buy.", Icon: Boxes },
-  { title: "Close the till", problem: "The cash in the drawer may not match the day’s sales.", solution: "Record till expenses, count cash and check the difference.", Icon: ClipboardList },
+const images = "/images/showcase";
+const chapters = [
+  { key: "checkout", tag: "CHECKOUT", icon: ShoppingCart, title: "Find it. Ring it up.", text: "Scan a barcode or search by name or SKU. Take cash, record a mobile-money payment, or put the sale on a customer's tab.", image: "checkout.webp", alt: "FreetownPOS practice checkout with a one-item basket and an SLE 19 cash payment" },
+  { key: "stock", tag: "STOCK", icon: Boxes, title: "See what moved.", text: "A completed sale deducts the sold quantity. Deliveries and corrections also leave a trail, so you can see why stock changed.", image: "stock.webp", alt: "FreetownPOS stock movement history filtered to Rice 1 kg" },
+  { key: "cashup", tag: "CASH-UP", icon: Wallet, title: "Count the drawer.", text: "Compare counted cash with what should be in the drawer, accounting for cash sales, cash paid on tabs and till expenses. Mobile money is shown separately.", image: "cashup.webp", alt: "FreetownPOS cash-up screen showing expected cash and the counted-cash form" },
 ];
-const steps = [
-  ["Set up the shop", "Create the owner account on a new install. Add your business details in Settings and create individual staff accounts."],
-  ["Add your products", "Enter prices, opening quantities and barcodes. On a local training install, load the fictional practice shop instead."],
-  ["Make your first sale", "Search or scan, add items to the cart, choose payment and save. Check the receipt and the updated stock balance."],
+const dock = [
+  { href: "#compare", label: "Compare", icon: Monitor }, { href: "#walkthrough", label: "Walkthrough", icon: ScanLine },
+  { href: "#transaction", label: "Transaction", icon: Layers3 }, { href: "#local-context", label: "Sierra Leone", icon: ChartNoAxesColumnIncreasing },
+  { href: "#get-started", label: "Get started", icon: CircleHelp },
 ];
+const pieces = Array.from({ length: 64 }, (_, i) => {
+  const angle = i * 2.39996;
+  const radius = 45 + (i * 23 % 170);
+  return { "--dx": `${Math.cos(angle) * radius}px`, "--dy": `${Math.sin(angle) * radius * .52}px`, "--delay": `${i % 7 * 17}ms`, "--pixel": `${2 + i % 5}px` } as CSSProperties;
+});
+const figures = [
+  { value: "25.1%", pct: 25.1, title: "People using the internet", code: "IT.NET.USER.ZS" },
+  { value: "39.2%", pct: 39.2, title: "People with access to electricity", code: "EG.ELC.ACCS.ZS" },
+];
+
+function Compare() {
+  const [split, setSplit] = useState(40);
+  const [burst, setBurst] = useState(0);
+  function jump(value: number) {
+    setSplit(value);
+    setBurst((current) => current + 1);
+  }
+  return <figure className="show-monitor">
+    <div className="show-monitor-bar show-mono"><span><i /> F/T 001 <b>·</b> COUNTER VIEW</span><span><span className="show-wide">INPUT / </span>INTERACTIVE</span></div>
+    <div className="show-screen" style={{ "--split": `${split}%` } as CSSProperties}>
+      <img className="show-screen-pos" src={`${images}/checkout.webp`} alt="Actual FreetownPOS checkout using fictional practice data" fetchPriority="high" />
+      <div className="show-screen-paper"><img src={`${images}/paper-ledger.webp`} alt="An open handwritten paper ledger" /></div>
+      <div className="show-crt" aria-hidden="true" />
+      <div className="show-split" aria-hidden="true"><span><ChevronLeft /><ChevronRight /></span></div>
+      {burst > 0 && <div key={burst} className="show-pixels" aria-hidden="true" onAnimationEnd={(event) => { if (event.target === event.currentTarget) setBurst(0); }}>{pieces.map((style, i) => <i key={i} style={style} />)}</div>}
+      <input className="show-range" type="range" min="0" max="100" value={split} onChange={(event) => setSplit(+event.target.value)} aria-label="Compare paper ledger and FreetownPOS checkout" aria-valuetext={`${split}% paper ledger, ${100 - split}% FreetownPOS`} />
+      <span className="show-screen-tag show-before show-mono" aria-hidden="true">01 / PAPER LEDGER</span>
+      <span className="show-screen-tag show-after show-mono" aria-hidden="true">02 / FREETOWNPOS</span>
+    </div>
+    <div className="show-monitor-bar show-monitor-foot">
+      <div className="show-input-pills" aria-label="Comparison presets"><button type="button" aria-pressed={split === 100} onClick={() => jump(100)}>Paper</button><button type="button" aria-pressed={split > 0 && split < 100} onClick={() => jump(40)}>Split</button><button type="button" aria-pressed={split === 0} onClick={() => jump(0)}>POS</button></div>
+      <span className="show-mono">DRAG TO COMPARE</span>
+    </div>
+  </figure>;
+}
+
+function Walkthrough() {
+  const [active, setActive] = useState(0);
+  const steps = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const cards = Array.from(steps.current?.querySelectorAll("article") ?? []);
+        const target = innerHeight * .53;
+        const index = cards.findIndex((card) => card.getBoundingClientRect().bottom >= target);
+        if (cards.length) setActive(index < 0 ? cards.length - 1 : index);
+      });
+    };
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+    return () => { window.removeEventListener("scroll", update); window.removeEventListener("resize", update); cancelAnimationFrame(frame); };
+  }, []);
+  return <section id="walkthrough" className="show-section">
+    <div className="show-kicker show-mono"><span>01</span> THE COUNTER WORKFLOW</div>
+    <h2>From first sale<br />to closing count.</h2>
+    <p className="show-intro">Three moments in a shop day, shown in the actual app.</p>
+    <div className="show-story">
+      <div className="show-story-display">
+        <div className="show-story-nav" aria-label="Walkthrough chapters">
+          {chapters.map((chapter, i) => <a key={chapter.key} href={`#chapter-${chapter.key}`} aria-current={i === active ? "step" : undefined} className="show-mono"><chapter.icon size={16} />{chapter.tag}</a>)}
+        </div>
+        <div className="show-story-window">
+          {chapters.map((chapter, i) => <img key={chapter.key} className={i === active ? "is-shown" : ""} src={`${images}/${chapter.image}`} alt={chapter.alt} aria-hidden={i !== active} loading="lazy" />)}
+          <span className="show-crt" aria-hidden="true" />
+        </div>
+        <div className="show-display-note show-mono"><span><i /> APP CAPTURE / PRACTICE DATA</span><span>0{active + 1} / 03</span></div>
+      </div>
+      <div ref={steps} className="show-story-steps">
+        {chapters.map((chapter, i) => <article key={chapter.key} id={`chapter-${chapter.key}`} className={i === active ? "is-active" : ""}>
+          <div className="show-kicker show-mono"><span>0{i + 1}</span> {chapter.tag}</div>
+          <h3>{chapter.title}</h3><p>{chapter.text}</p>
+          <img className="show-mobile-story" src={`${images}/${chapter.image}`} alt={chapter.alt} loading="lazy" />
+        </article>)}
+      </div>
+    </div>
+  </section>;
+}
+
+function Transaction() {
+  const [open, setOpen] = useState(true);
+  return <section id="transaction" className="show-section">
+    <div className="show-kicker show-mono"><span>02</span> EXPLODED VIEW</div>
+    <div className="show-transaction-heading"><div><h2>What happens<br />when you complete a sale?</h2><p className="show-intro">Follow one SLE 19 cash sale in the fictional East End Practice Shop.</p></div>
+      <button type="button" className="show-button show-secondary" aria-pressed={open} aria-controls="sale-layers" onClick={() => setOpen(!open)}><Layers3 size={17} /> {open ? "Stack the layers" : "Explode the sale"}</button>
+    </div>
+    <div className={`show-exploded ${open ? "is-open" : ""}`}>
+      <div className="show-diagram-grid" aria-hidden="true" />
+      <div className="show-diagram-main"><div className="show-mono"><i /> TRANSACTION CAPTURE</div><ShoppingCart size={30} /><strong>SLE 19</strong><p>1 × Rice 1 kg · Paid in cash</p></div>
+      <div id="sale-layers" className="show-layers" inert={!open}>
+        <article><div className="show-mono"><Boxes size={18} /> 01 / STOCK</div><strong>36 → 35</strong><p>One unit deducted from stock. The sale appears in movement history.</p></article>
+        <article><div className="show-mono"><ReceiptText size={18} /> 02 / RECEIPT</div><p>A receipt is ready to print with the item, payment method and change.</p><a href={`${images}/receipt.webp`} target="_blank" rel="noreferrer">View practice receipt <ArrowRight size={14} /></a></article>
+        <article><div className="show-mono"><Wallet size={18} /> 03 / CASH-UP</div><strong>+ SLE 19</strong><p>The cash payment goes toward the expected drawer total for the day.</p></article>
+      </div>
+    </div>
+    <p className="show-caption show-mono">PRACTICE TRANSACTION · NOT LIVE SHOP DATA</p>
+  </section>;
+}
 
 export default function HomePage() {
   const target = getToken() ? "/sales" : "/login";
-  return <div className="min-h-screen bg-background">
-    <header className="border-b border-border-soft"><nav aria-label="Main" className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-      <Link to="/" className="flex items-center gap-3 text-base font-extrabold"><span className="grid size-9 place-items-center rounded-lg bg-accent text-accent-foreground">F</span>FreetownPOS</Link>
-      <div className="flex items-center gap-4"><a href="#quick-start" className="hidden text-sm font-semibold hover:underline md:block">Quick start</a><ThemeToggleCompact /><Link to={target} className="rounded-md border border-border px-3 py-2 text-sm font-bold">Open POS</Link></div>
-    </nav></header>
-    <main className="mx-auto max-w-7xl px-5 sm:px-8">
-      <section className="fp-reveal grid gap-10 border-b border-border-soft py-14 sm:py-20 lg:grid-cols-[1.25fr_1fr] lg:items-center lg:gap-16">
-        <div><p className="mb-6 inline-flex items-center gap-2 border border-border-soft px-3 py-2 text-xs font-bold uppercase tracking-widest"><Store className="size-4" /> For small shops in Freetown</p>
-          <h1 className="max-w-3xl text-5xl font-extrabold tracking-[-0.055em] sm:text-7xl">Run your till. <span className="block text-muted-foreground">Know your stock.</span></h1>
-          <p className="mt-6 max-w-lg text-lg text-muted-foreground">FreetownPOS brings checkout, stock, customer credit and daily cash-up together. Use it on your counter computer without internet after local installation.</p>
-          <div className="mt-8 flex flex-wrap items-center gap-5"><Link to={target} className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 font-bold text-accent-foreground">Open the POS <ArrowRight className="size-4" /></Link><a className="font-bold underline underline-offset-4" href="#quick-start">See how to start</a></div>
+  const signInLabel = target === "/login" ? "Sign in" : "Open POS";
+  const [hovered, setHovered] = useState(-1);
+  return <div className="show-home" id="show-top">
+    <header className="show-header">
+      <nav className="show-shell" aria-label="Main navigation">
+        <Link to="/" className="show-brand"><span>F</span> FreetownPOS</Link>
+        <div className="show-header-links show-mono"><a href="#walkthrough">WORKFLOW</a><a href="#local-context">LOCAL CONTEXT</a></div>
+        <Link to={target} className="show-button show-secondary">{signInLabel} <ArrowRight size={16} /></Link>
+      </nav>
+    </header>
+    <main className="show-shell">
+      <section id="compare" className="show-hero">
+        <div className="show-hero-copy">
+          <div className="show-kicker show-mono"><span><i /></span> POINT OF SALE / FREETOWN, SIERRA LEONE</div>
+          <h1>From paper<br /> <em>to the till.</em></h1>
+          <p>Move from handwritten sales and manual stock counts to a till that updates inventory at checkout. FreetownPOS works without internet after local installation.</p>
+          <div className="show-actions"><Link to={target} className="show-button show-primary">{signInLabel} <ArrowRight size={17} /></Link><Link to="/signup" className="show-button show-secondary">Owner sign up</Link></div>
         </div>
-        <div className="border border-border bg-surface p-5 sm:p-7" aria-label="Illustrated example of a sale">
-          <div className="flex items-center justify-between border-b border-border-soft pb-4"><div className="flex items-center gap-2 text-sm font-bold"><Monitor className="size-4" /> At the counter</div><span className="bg-accent px-2 py-1 text-xs font-bold text-accent-foreground">EXAMPLE ONLY</span></div>
-          <div className="space-y-3 py-5 tabular-nums"><p className="flex justify-between gap-3"><span>Rice 1 kg × 2</span><strong>Le 38</strong></p><p className="flex justify-between gap-3"><span>Palm oil 500 ml × 1</span><strong>Le 21</strong></p></div>
-          <div className="flex items-center justify-between border-t border-border-soft py-4"><span className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">Sale total</span><strong className="text-3xl">Le 59</strong></div>
-          <div className="flex gap-2 border border-border-soft px-3 py-3 text-sm"><Boxes className="size-5 shrink-0" /><span>When the sale is saved, stock is updated and a receipt is available.</span></div>
+        <Compare />
+        <div className="show-hero-foot show-mono"><span><WifiOff size={16} /> LOCAL INSTALLATION · WORKS OFFLINE</span><a href="#walkthrough">SCROLL FOR THE WALKTHROUGH <ArrowDown size={15} /></a></div>
+      </section>
+      <Walkthrough />
+      <Transaction />
+      <section id="local-context" className="show-section show-context">
+        <div className="show-kicker show-mono"><span>03</span> SIERRA LEONE / 2024</div>
+        <h2>Why an offline till?</h2>
+        <p className="show-intro">An internet connection shouldn’t be a condition for making a sale. These national figures provide context; they don’t measure individual shops or Freetown specifically.</p>
+        <div className="show-figures">
+          {figures.map((figure) => <article key={figure.code}><a href={`https://data.worldbank.org/indicator/${figure.code}?locations=SL`} target="_blank" rel="noreferrer" className="show-mono">WORLD BANK / 2024 <ArrowRight size={14} /></a><strong>{figure.value}</strong><h3>{figure.title}</h3><div className="show-meter" aria-hidden="true"><span style={{ width: `${figure.pct}%` }} /></div></article>)}
         </div>
+        <p className="show-caption">Source: World Bank, World Development Indicators. The local app still needs a powered computer. Local and hosted installations use separate databases and do not sync automatically.</p>
       </section>
-      <section className="border-b border-border-soft py-12 sm:py-16"><p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">The everyday workflow</p><h2 className="mt-2 text-3xl sm:text-4xl">From the shelf to the till</h2>
-        <div className="mt-7 grid gap-px border border-border-soft bg-border-soft md:grid-cols-3">{features.map(({ title, problem, solution, Icon }) => <article key={title} className="bg-surface p-5 sm:p-7"><Icon className="mb-4 size-6"/><h3 className="text-xl">{title}</h3><p className="mt-2 text-muted-foreground">{problem}</p><p className="mt-3 font-medium">{solution}</p></article>)}</div>
-      </section>
-      <section id="quick-start" className="scroll-mt-6 py-12 sm:py-16"><p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">Quick start</p><h2 className="mt-2 text-3xl sm:text-4xl">Your first sale in three steps</h2>
-        <ol className="mt-6 divide-y divide-border-soft border-y border-border-soft">{steps.map(([name, detail], i) => <li key={name} className="grid grid-cols-[2.2rem_1fr] items-start gap-4 py-4"><span className="grid size-8 place-items-center rounded-md bg-accent font-bold text-accent-foreground">{i + 1}</span><div><h3 className="text-lg">{name}</h3><p className="text-muted-foreground">{detail}</p></div></li>)}</ol>
-        <p className="mt-6 max-w-2xl text-sm text-muted-foreground">The offline installation and hosted edition have separate databases. They don’t sync automatically. Staff should use the sign-in details provided by the shop owner.</p>
+      <section id="get-started" className="show-section show-start">
+        <div className="show-kicker show-mono"><span>04</span> GET STARTED</div>
+        <h2>Set up your counter.</h2>
+        <p className="show-intro">Create the first owner on a fresh local installation. Already set up? Sign in with your shop username. Staff accounts come from the owner.</p>
+        <div className="show-actions"><Link to="/signup" className="show-button show-primary">Owner sign up <ArrowRight size={17} /></Link><Link to={target} className="show-button show-secondary">{signInLabel}</Link></div>
       </section>
     </main>
-    <footer className="border-t border-border-soft px-5 py-6"><div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-3 text-sm text-muted-foreground"><span>FreetownPOS · COMP318 project</span><Link to={target} className="font-bold text-foreground">Open POS</Link></div></footer>
+    <footer className="show-footer"><div className="show-shell"><strong>FreetownPOS</strong><span>Ledger photo: <a href="https://unsplash.com/photos/a-close-up-of-an-old-open-ledger-with-handwritten-notes-rvVhr2LngP4" target="_blank" rel="noreferrer">camera obscura / Unsplash</a></span><a href="#show-top">Back to top ↑</a></div></footer>
+    <nav className="show-dock" aria-label="Showcase sections" onMouseLeave={() => setHovered(-1)}>
+      {dock.map(({ href, label, icon: Icon }, i) => <a key={href} href={href} onMouseEnter={() => setHovered(i)} aria-label={label} data-near={hovered >= 0 && Math.abs(hovered - i) === 1 ? "true" : undefined}><Icon size={19} /><span aria-hidden="true">{label}</span></a>)}
+    </nav>
   </div>;
 }

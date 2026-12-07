@@ -12,7 +12,7 @@ You do not need XAMPP, Node.js, a cloud account or a database password. Freetown
    bun run offline:setup
    ```
 4. Double-click **START-WINDOWS.cmd** or run `bun run offline`. Leave the terminal open and visit **http://127.0.0.1:4200**.
-5. Create an owner account. Open **Products → Load demo catalog** and confirm. This adds 48 sample products across nine categories, with bundled illustrations and reference photos, fictional prices and starting stock. Repeating it skips existing demo SKUs or barcodes without changing their stock.
+5. On the sign-in page, choose **Sign up as owner** (`/signup`) and create the first owner account. Open **Products → Load demo catalog** and confirm. This adds 48 sample products across nine categories, with bundled illustrations and reference photos, fictional prices and starting stock. Repeating it skips existing demo SKUs or barcodes without changing their stock.
 6. Turn off Wi-Fi, stop the app with Ctrl+C, then start it and sign in again. Check that the products still show. This is the rehearsal for presentation day.
 
 ## Demo in four minutes
