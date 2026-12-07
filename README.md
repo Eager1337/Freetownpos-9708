@@ -3,6 +3,8 @@
 Point of sale and stock control for a small provisions shop in Freetown.
 COMP 318 Major Project. Prices are in whole Leones (Le).
 
+**Canonical repository:** [Eager1337/Freetownpos-9708](https://github.com/Eager1337/Freetownpos-9708). Use this repository for current development, issues and releases; similarly named copies are not the release source.
+
 ## What it does
 **Counter (all staff)**
 - **Sales**: tap products, take cash, mobile money or put it on a customer's tab. Line and whole-sale discounts (% or fixed). Cashiers are capped at the discount % set in Settings. Prices are read on the server, so the till cannot be edited from the browser. The receipt shows straight after the sale.
@@ -52,7 +54,10 @@ Start by creating an owner account, then add cashiers in Staff.
 ```
 bun run lint
 bun run typecheck
+bun run test:reliability
 ```
+
+The reliability suite uses a disposable SQLite database. See [RELIABILITY.md](RELIABILITY.md) for coverage, a backup/restore rehearsal and explicit production go-live gates.
 
 ## Submission edition
 

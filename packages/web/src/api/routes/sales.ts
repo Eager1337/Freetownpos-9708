@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { eq, desc, inArray, sql, and, gte, lt, or, like, type SQL } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
@@ -5,9 +6,7 @@ import { authed } from "../middleware/auth";
 import { db } from "../database";
 import * as schema from "../database/schema";
 import { newId, dayKey, dayRange } from "../util/ids";
-import { stockLevels } from "./stock";
 import { audit } from "../util/audit";
-import { getSettings, customerBalance } from "../util/shop";
 
 const discountInput = z
   .object({ type: z.enum(["percent", "fixed"]), value: z.number().int().min(0) })
@@ -22,6 +21,15 @@ function discountAmount(amount: number, d: Discount | undefined) {
   return Math.min(d.value, amount);
 }
 
+// SQLite has one writer per database file. Keep same-process checkouts ordered;
+// the write transaction still protects the read-check-write sequence across processes.
+let saleQueue: Promise<void> = Promise.resolve();
+function serializeSale<T>(work: () => Promise<T>): Promise<T> {
+  const result = saleQueue.then(work, work);
+  saleQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
+
 export const sales = {
   /**
    * Completes a sale. Prices and costs are read from the server, never trusted from the client.
@@ -31,6 +39,7 @@ export const sales = {
   create: authed
     .input(
       z.object({
+        idempotencyKey: z.string().uuid(),
         items: z
           .array(z.object({ productId: z.string(), qty: z.number().int().positive(), discount: discountInput.optional() }))
           .min(1, "Add at least one item"),
@@ -41,69 +50,101 @@ export const sales = {
       }),
     )
     .handler(async ({ input, context }) => {
-      const ids = [...new Set(input.items.map((i) => i.productId))];
-      const products = await db.select().from(schema.products).where(inArray(schema.products.id, ids));
-      const byId = new Map(products.map((p) => [p.id, p]));
-      const levels = await stockLevels();
-      const wanted = new Map<string, number>();
-      for (const i of input.items) wanted.set(i.productId, (wanted.get(i.productId) ?? 0) + i.qty);
-
-      const lines = input.items.map((i) => {
-        const p = byId.get(i.productId);
-        if (!p || !p.active) throw new ORPCError("NOT_FOUND", { message: "A product is no longer available" });
-        if ((levels[p.id] ?? 0) < (wanted.get(p.id) ?? 0)) {
-          throw new ORPCError("BAD_REQUEST", { message: `Only ${levels[p.id] ?? 0} of ${p.name} in stock` });
+      const requestHash = createHash("sha256")
+        .update(JSON.stringify({ userId: context.user.id, ...input, idempotencyKey: undefined }))
+        .digest("hex");
+      return serializeSale(() => db.transaction(async (tx) => {
+        // A write transaction serializes this lookup with the stock check and inserts.
+        // A transport retry with the same key returns the first committed result.
+        const [previous] = await tx.select().from(schema.sales).where(eq(schema.sales.idempotencyKey, input.idempotencyKey));
+        if (previous) {
+          if (previous.requestHash !== requestHash) {
+            throw new ORPCError("CONFLICT", { message: "This checkout key was already used for a different sale. Start a new checkout." });
+          }
+          return {
+            id: previous.id,
+            receiptNo: previous.receiptNo,
+            subtotal: previous.subtotal,
+            discount: previous.discount,
+            total: previous.total,
+            change: previous.change,
+            paymentMethod: previous.paymentMethod,
+          };
         }
-        const gross = p.sellPrice * i.qty;
-        const discount = discountAmount(gross, i.discount);
-        return { product: p, qty: i.qty, gross, discount, lineTotal: gross - discount };
-      });
 
-      const subtotal = lines.reduce((s, l) => s + l.gross, 0);
-      const afterLines = lines.reduce((s, l) => s + l.lineTotal, 0);
-      const saleDiscount = discountAmount(afterLines, input.discount);
-      const discount = subtotal - afterLines + saleDiscount;
-      const total = subtotal - discount;
+        const ids = [...new Set(input.items.map((i) => i.productId))];
+        const products = await tx.select().from(schema.products).where(inArray(schema.products.id, ids));
+        const byId = new Map(products.map((p) => [p.id, p]));
+        const stockRows = await tx
+          .select({ productId: schema.stockMovements.productId, qty: sql<number>`sum(${schema.stockMovements.qty})` })
+          .from(schema.stockMovements)
+          .groupBy(schema.stockMovements.productId);
+        const levels = Object.fromEntries(stockRows.map((r) => [r.productId, Number(r.qty)]));
+        const wanted = new Map<string, number>();
+        for (const i of input.items) wanted.set(i.productId, (wanted.get(i.productId) ?? 0) + i.qty);
 
-      if (discount > 0 && context.user.role !== "admin") {
-        const { cashierMaxDiscountPct } = await getSettings();
-        if (subtotal > 0 && (discount / subtotal) * 100 > cashierMaxDiscountPct + 1e-9) {
-          throw new ORPCError("FORBIDDEN", {
-            message: `Cashiers can give at most ${cashierMaxDiscountPct}% off. Ask an admin for a bigger discount.`,
-          });
+        const lines = input.items.map((i) => {
+          const p = byId.get(i.productId);
+          if (!p || !p.active) throw new ORPCError("NOT_FOUND", { message: "A product is no longer available" });
+          if ((levels[p.id] ?? 0) < (wanted.get(p.id) ?? 0)) {
+            throw new ORPCError("BAD_REQUEST", { message: `Only ${levels[p.id] ?? 0} of ${p.name} in stock` });
+          }
+          const gross = p.sellPrice * i.qty;
+          const discount = discountAmount(gross, i.discount);
+          return { product: p, qty: i.qty, gross, discount, lineTotal: gross - discount };
+        });
+
+        const subtotal = lines.reduce((sum, line) => sum + line.gross, 0);
+        const afterLines = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+        const saleDiscount = discountAmount(afterLines, input.discount);
+        const discount = subtotal - afterLines + saleDiscount;
+        const total = subtotal - discount;
+
+        if (discount > 0 && context.user.role !== "admin") {
+          const [settings] = await tx.select().from(schema.settings).where(eq(schema.settings.id, "shop"));
+          const cashierMaxDiscountPct = settings?.cashierMaxDiscountPct ?? 10;
+          if (subtotal > 0 && (discount / subtotal) * 100 > cashierMaxDiscountPct + 1e-9) {
+            throw new ORPCError("FORBIDDEN", {
+              message: `Cashiers can give at most ${cashierMaxDiscountPct}% off. Ask an admin for a bigger discount.`,
+            });
+          }
         }
-      }
 
-      let customer: typeof schema.customers.$inferSelect | undefined;
-      if (input.customerId) {
-        [customer] = await db.select().from(schema.customers).where(eq(schema.customers.id, input.customerId));
-        if (!customer || !customer.active) throw new ORPCError("NOT_FOUND", { message: "Customer not found" });
-      }
-      if (input.paymentMethod === "credit") {
-        if (!customer) throw new ORPCError("BAD_REQUEST", { message: "Choose a customer to put this sale on their tab" });
-        if (customer.creditLimit <= 0) {
-          throw new ORPCError("FORBIDDEN", { message: `${customer.name} is not allowed credit. An admin can set a credit limit.` });
+        let customer: typeof schema.customers.$inferSelect | undefined;
+        if (input.customerId) {
+          [customer] = await tx.select().from(schema.customers).where(eq(schema.customers.id, input.customerId));
+          if (!customer || !customer.active) throw new ORPCError("NOT_FOUND", { message: "Customer not found" });
         }
-        const owed = await customerBalance(customer.id);
-        if (owed + total > customer.creditLimit) {
-          throw new ORPCError("BAD_REQUEST", {
-            message: `Over ${customer.name}'s credit limit. They owe ${owed.toLocaleString("en-GB")} of ${customer.creditLimit.toLocaleString("en-GB")}.`,
-          });
+        if (input.paymentMethod === "credit") {
+          if (!customer) throw new ORPCError("BAD_REQUEST", { message: "Choose a customer to put this sale on their tab" });
+          if (customer.creditLimit <= 0) {
+            throw new ORPCError("FORBIDDEN", { message: `${customer.name} is not allowed credit. An admin can set a credit limit.` });
+          }
+          const [balanceRow] = await tx
+            .select({ balance: sql<number>`coalesce(sum(${schema.customerLedger.amount}), 0)` })
+            .from(schema.customerLedger)
+            .where(eq(schema.customerLedger.customerId, customer.id));
+          const owed = Number(balanceRow?.balance ?? 0);
+          if (owed + total > customer.creditLimit) {
+            throw new ORPCError("BAD_REQUEST", {
+              message: `Over ${customer.name}'s credit limit. They owe ${owed.toLocaleString("en-GB")} of ${customer.creditLimit.toLocaleString("en-GB")}.`,
+            });
+          }
         }
-      }
-      if (input.paymentMethod === "cash" && input.amountTendered < total) {
-        throw new ORPCError("BAD_REQUEST", { message: "Cash tendered is less than the total" });
-      }
-      const change = input.paymentMethod === "cash" ? input.amountTendered - total : 0;
-      const tendered = input.paymentMethod === "cash" ? input.amountTendered : input.paymentMethod === "credit" ? 0 : total;
-      const now = Date.now();
-      const saleId = newId();
-      const receiptNo = `FT-${dayKey(now).replace(/-/g, "")}-${now.toString(36).toUpperCase().slice(-5)}`;
+        if (input.paymentMethod === "cash" && input.amountTendered < total) {
+          throw new ORPCError("BAD_REQUEST", { message: "Cash tendered is less than the total" });
+        }
+        const change = input.paymentMethod === "cash" ? input.amountTendered - total : 0;
+        const tendered = input.paymentMethod === "cash" ? input.amountTendered : input.paymentMethod === "credit" ? 0 : total;
+        const now = Date.now();
+        const saleId = newId();
+        const receiptNo = `FT-${dayKey(now).replace(/-/g, "")}-${saleId.slice(0, 5).toUpperCase()}`;
 
-      await db.transaction(async (tx) => {
         await tx.insert(schema.sales).values({
           id: saleId,
           receiptNo,
+          idempotencyKey: input.idempotencyKey,
+          requestHash,
           userId: context.user.id,
           paymentMethod: input.paymentMethod,
           customerId: customer?.id ?? null,
@@ -115,24 +156,24 @@ export const sales = {
           createdAt: now,
         });
         await tx.insert(schema.saleItems).values(
-          lines.map((l) => ({
+          lines.map((line) => ({
             id: newId(),
             saleId,
-            productId: l.product.id,
-            productName: l.product.name,
-            qty: l.qty,
-            unitPrice: l.product.sellPrice,
-            costPrice: l.product.costPrice,
-            discount: l.discount,
-            lineTotal: l.lineTotal,
+            productId: line.product.id,
+            productName: line.product.name,
+            qty: line.qty,
+            unitPrice: line.product.sellPrice,
+            costPrice: line.product.costPrice,
+            discount: line.discount,
+            lineTotal: line.lineTotal,
           })),
         );
         await tx.insert(schema.stockMovements).values(
-          lines.map((l) => ({
+          lines.map((line) => ({
             id: newId(),
-            productId: l.product.id,
+            productId: line.product.id,
             type: "sale" as const,
-            qty: -l.qty,
+            qty: -line.qty,
             reason: `Sale ${receiptNo}`,
             saleId,
             userId: context.user.id,
@@ -161,9 +202,8 @@ export const sales = {
             tx,
           );
         }
-      });
-
-      return { id: saleId, receiptNo, subtotal, discount, total, change, paymentMethod: input.paymentMethod };
+        return { id: saleId, receiptNo, subtotal, discount, total, change, paymentMethod: input.paymentMethod };
+      }));
     }),
 
   /** Receipt with its lines, cashier and customer. */
@@ -176,8 +216,9 @@ export const sales = {
       .where(eq(schema.sales.id, input.id));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Sale not found" });
     const items = await db.select().from(schema.saleItems).where(eq(schema.saleItems.saleId, input.id));
+    const { idempotencyKey: _key, requestHash: _hash, ...sale } = row.sale;
     return {
-      ...row.sale,
+      ...sale,
       cashierName: row.cashierName,
       customerName: row.customerName,
       items: items.map(({ costPrice: _cost, ...i }) => i),
